@@ -1,0 +1,5 @@
+pyserial>=3.5
+fastapi>=0.115.0
+uvicorn>=0.30.0
+python-multipart>=0.0.9
+git+https://github.com/Lax3n/HumanTyping.git

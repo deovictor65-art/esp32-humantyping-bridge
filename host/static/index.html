@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32-BLE-HID · HumanTyping Bridge</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #182032;
+      --border: #253047;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      font-size: 1.45rem;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 2px;
+    }
+    .badges {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot.err { background: var(--red); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      margin: 0 0 14px;
+      color: #f3f6fc;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    select, input[type="number"], button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 12px;
+    }
+    select { flex: 1; min-width: 160px; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: #222d45; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.warn {
+      background: #92400e;
+      border-color: var(--amber);
+      color: #fff;
+    }
+    button.danger {
+      background: #7f1d1d;
+      border-color: var(--red);
+      color: #fff;
+    }
+    label.check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+      background: var(--panel-2);
+      margin-bottom: 12px;
+    }
+    .file-list {
+      max-height: 150px;
+      overflow-y: auto;
+      background: #0d121d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 10px 0 16px;
+    }
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+    .wpm-val {
+      min-width: 72px;
+      text-align: right;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #0d121d;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin: 12px 0;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width 0.25s ease;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .stat {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stat .k { font-size: 0.75rem; color: var(--muted); }
+    .stat .v { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .status-line {
+      margin-top: 12px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      word-break: break-word;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>ESP32-BLE-HID · HumanTyping Bridge</h1>
+        <div class="subtitle">Physical US-QWERTY BLE Keyboard Relay powered by Lax3n/HumanTyping</div>
+      </div>
+      <div class="badges">
+        <div class="badge"><span id="serialDot" class="dot"></span><span id="serialText">Serial: Disconnected</span></div>
+        <div class="badge"><span id="bleDot" class="dot"></span><span id="bleText">BLE: Unknown</span></div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Hardware Connection -->
+      <section class="card">
+        <h2>1. ESP32 Hardware Link (115200 Baud)</h2>
+        <div class="row">
+          <select id="portSelect"></select>
+          <button id="refreshPortsBtn" type="button">Refresh</button>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="dryRunCheck" /> Dry-Run (No ESP32)</label>
+        </div>
+        <div class="row">
+          <button id="connectBtn" class="primary" type="button">Connect</button>
+          <button id="disconnectBtn" type="button" disabled>Disconnect</button>
+        </div>
+      </section>
+
+      <!-- Project Upload -->
+      <section class="card">
+        <h2>2. Upload Project Folder or ZIP</h2>
+        <div class="dropzone">
+          <div class="row" style="justify-content:center; margin-bottom:8px;">
+            <input type="file" id="zipInput" accept=".zip" style="display:none" />
+            <input type="file" id="folderInput" webkitdirectory directory multiple style="display:none" />
+            <button id="pickFolderBtn" type="button">Select Folder</button>
+            <button id="pickZipBtn" type="button">Select .ZIP</button>
+          </div>
+          <div class="subtitle">Source files are sanitized to US-ASCII &amp; walked deterministically</div>
+        </div>
+        <div id="fileList" class="file-list">No project uploaded yet.</div>
+      </section>
+    </div>
+
+    <!-- Execution & Telemetry -->
+    <section class="card" style="margin-top:18px;">
+      <h2>3. Typing Cadence &amp; VS Code Orchestration</h2>
+      <div class="row">
+        <label style="font-size:0.85rem;color:var(--muted);">Target OS:</label>
+        <select id="targetOs" style="max-width:150px;">
+          <option value="windows">Windows</option>
+          <option value="linux">Linux</option>
+          <option value="macos">macOS</option>
+        </select>
+        <label style="font-size:0.85rem;color:var(--muted);">Shell:</label>
+        <select id="targetShell" style="max-width:150px;">
+          <option value="powershell">PowerShell</option>
+          <option value="bash">Bash / Zsh</option>
+        </select>
+        <label style="font-size:0.85rem;color:var(--muted);">Delay (s):</label>
+        <input id="startupDelay" type="number" min="0" max="30" step="0.5" value="3" style="width:80px;" />
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="autoIndentCheck" checked /> Compensate VS Code Auto-Indent</label>
+        <label class="check"><input type="checkbox" id="autoCloseCheck" checked /> Compensate Auto-Close Brackets/Quotes</label>
+      </div>
+
+      <div class="slider-wrap">
+        <span style="font-size:0.88rem;color:var(--muted);">Target Speed</span>
+        <input id="wpmSlider" type="range" min="15" max="180" value="65" />
+        <span id="wpmLabel" class="wpm-val">65 WPM</span>
+      </div>
+
+      <div class="row">
+        <button id="startBtn" class="primary" type="button">Start Typing</button>
+        <button id="pauseBtn" class="warn" type="button" disabled>Pause</button>
+        <button id="abortBtn" class="danger" type="button" disabled>Abort</button>
+      </div>
+
+      <div class="progress-bar-bg">
+        <div id="progressFill" class="progress-bar-fill"></div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">State</div><div id="statState" class="v">idle</div></div>
+        <div class="stat"><div class="k">Files</div><div id="statFiles" class="v">0 / 0</div></div>
+        <div class="stat"><div class="k">Characters</div><div id="statChars" class="v">0 / 0</div></div>
+        <div class="stat"><div class="k">HID Keystrokes</div><div id="statKeys" class="v">0</div></div>
+      </div>
+
+      <div id="statusLine" class="status-line">Ready.</div>
+    </section>
+  </div>
+
+  <script>
+    const portSelect = document.getElementById("portSelect");
+    const dryRunCheck = document.getElementById("dryRunCheck");
+    const connectBtn = document.getElementById("connectBtn");
+    const disconnectBtn = document.getElementById("disconnectBtn");
+    const refreshPortsBtn = document.getElementById("refreshPortsBtn");
+
+    const zipInput = document.getElementById("zipInput");
+    const folderInput = document.getElementById("folderInput");
+    const pickZipBtn = document.getElementById("pickZipBtn");
+    const pickFolderBtn = document.getElementById("pickFolderBtn");
+    const fileList = document.getElementById("fileList");
+
+    const wpmSlider = document.getElementById("wpmSlider");
+    const wpmLabel = document.getElementById("wpmLabel");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const abortBtn = document.getElementById("abortBtn");
+
+    async function loadPorts() {
+      const res = await fetch("/api/ports");
+      const data = await res.json();
+      portSelect.innerHTML = "";
+      if (!data.ports.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No serial ports detected";
+        portSelect.appendChild(opt);
+        return;
+      }
+      for (const p of data.ports) {
+        const opt = document.createElement("option");
+        opt.value = p.device;
+        opt.textContent = `${p.device} — ${p.description}`;
+        portSelect.appendChild(opt);
+      }
+    }
+
+    refreshPortsBtn.addEventListener("click", loadPorts);
+
+    connectBtn.addEventListener("click", async () => {
+      const res = await fetch("/api/serial/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          port: portSelect.value || null,
+          dry_run: dryRunCheck.checked
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || "Failed to connect");
+      }
+      await pollStatus();
+    });
+
+    disconnectBtn.addEventListener("click", async () => {
+      await fetch("/api/serial/disconnect", { method: "POST" });
+      await pollStatus();
+    });
+
+    pickZipBtn.addEventListener("click", () => zipInput.click());
+    pickFolderBtn.addEventListener("click", () => folderInput.click());
+
+    async function handleUpload(filesList, isFolder) {
+      if (!filesList || !filesList.length) return;
+      const form = new FormData();
+      for (const file of filesList) {
+        form.append("files", file);
+        if (isFolder && file.webkitRelativePath) {
+          form.append("relative_paths", file.webkitRelativePath);
+        }
+      }
+      fileList.textContent = "Uploading & indexing files...";
+      const res = await fetch("/api/upload", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) {
+        fileList.textContent = `Upload error: ${data.detail || "unknown"}`;
+        return;
+      }
+      fileList.innerHTML = data.files.map(f => `<div>${f}</div>`).join("");
+    }
+
+    zipInput.addEventListener("change", () => handleUpload(zipInput.files, false));
+    folderInput.addEventListener("change", () => handleUpload(folderInput.files, true));
+
+    wpmSlider.addEventListener("input", () => {
+      wpmLabel.textContent = `${wpmSlider.value} WPM`;
+    });
+
+    wpmSlider.addEventListener("change", async () => {
+      await fetch("/api/job/wpm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wpm: Number(wpmSlider.value) })
+      });
+    });
+
+    startBtn.addEventListener("click", async () => {
+      const res = await fetch("/api/job/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          wpm: Number(wpmSlider.value),
+          target_os: document.getElementById("targetOs").value,
+          target_shell: document.getElementById("targetShell").value,
+          startup_delay_sec: Number(document.getElementById("startupDelay").value),
+          compensate_autoindent: document.getElementById("autoIndentCheck").checked,
+          compensate_autoclose: document.getElementById("autoCloseCheck").checked
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.detail || "Could not start job");
+      }
+      await pollStatus();
+    });
+
+    pauseBtn.addEventListener("click", async () => {
+      await fetch("/api/job/pause", { method: "POST" });
+      await pollStatus();
+    });
+
+    abortBtn.addEventListener("click", async () => {
+      await fetch("/api/job/abort", { method: "POST" });
+      await pollStatus();
+    });
+
+    async function pollStatus() {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+
+        const serialDot = document.getElementById("serialDot");
+        const serialText = document.getElementById("serialText");
+        if (data.serial_open) {
+          serialDot.className = "dot ok";
+          serialText.textContent = data.dry_run ? "Serial: Dry-Run" : `Serial: ${data.port}`;
+        } else {
+          serialDot.className = "dot err";
+          serialText.textContent = "Serial: Disconnected";
+        }
+
+        const bleDot = document.getElementById("bleDot");
+        const bleText = document.getElementById("bleText");
+        if (!data.serial_open) {
+          bleDot.className = "dot";
+          bleText.textContent = "BLE: Unknown";
+        } else if (data.ble_connected) {
+          bleDot.className = "dot ok";
+          bleText.textContent = "BLE: Connected";
+        } else {
+          bleDot.className = "dot warn";
+          bleText.textContent = "BLE: Advertising";
+        }
+
+        disconnectBtn.disabled = !data.serial_open || data.running;
+        connectBtn.disabled = data.running;
+        startBtn.disabled = data.running;
+        pauseBtn.disabled = !data.running;
+        abortBtn.disabled = !data.running;
+        pauseBtn.textContent = data.paused ? "Resume" : "Pause";
+
+        const p = data.progress;
+        document.getElementById("statState").textContent = p.state;
+        document.getElementById("statFiles").textContent = `${p.file_index} / ${p.total_files}`;
+        document.getElementById("statChars").textContent = `${p.chars_typed} / ${p.total_chars}`;
+        document.getElementById("statKeys").textContent = p.keystrokes_sent;
+        document.getElementById("statusLine").textContent = p.current_file
+          ? `[${p.current_file}] ${p.message}`
+          : p.message;
+
+        const pct = p.total_chars > 0 ? Math.min(100, Math.round((p.chars_typed / p.total_chars) * 100)) : 0;
+        document.getElementById("progressFill").style.width = `${pct}%`;
+      } catch (e) {
+        // ignore transient polling errors
+      }
+    }
+
+    loadPorts();
+    pollStatus();
+    setInterval(pollStatus, 800);
+  </script>
+</body>
+</html>

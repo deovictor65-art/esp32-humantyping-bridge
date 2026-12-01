@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# PlatformIO / ESP32 build artifacts
+firmware/.pio/
+.pio/
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
