@@ -11,6 +11,7 @@ Provides:
 from __future__ import annotations
 
 import logging
+import platform
 import shutil
 import tempfile
 import threading
@@ -79,6 +80,8 @@ class StartJobRequest(BaseModel):
     startup_delay_sec: float = Field(default=3.0, ge=0.0, le=30.0)
     compensate_autoindent: bool = True
     compensate_autoclose: bool = True
+    same_pc_mode: bool = False
+    local_workspace_dir: Optional[str] = None
 
 
 class WPMUpdateRequest(BaseModel):
@@ -241,6 +244,8 @@ def start_job(req: StartJobRequest) -> dict:
             startup_delay_sec=req.startup_delay_sec,
             compensate_autoindent=req.compensate_autoindent,
             compensate_autoclose=req.compensate_autoclose,
+            same_pc_mode=req.same_pc_mode,
+            local_workspace_dir=(req.local_workspace_dir or "").strip() or None,
         )
         orchestrator = VSCodeOrchestrator(
             STATE.driver,
@@ -302,11 +307,15 @@ def get_status() -> dict:
             except SerialHIDError:
                 ble_ok = False
 
+    sys_name = platform.system().lower()
+    host_os = "macos" if sys_name == "darwin" else ("linux" if sys_name == "linux" else "windows")
+
     return {
         "serial_open": STATE.bridge.is_serial_open,
         "ble_connected": ble_ok,
         "port": STATE.bridge.port,
         "dry_run": STATE.bridge.dry_run,
+        "host_os": host_os,
         "wpm": STATE.wpm,
         "paused": STATE.pause_event.is_set(),
         "running": bool(STATE.worker and STATE.worker.is_alive()),

@@ -99,7 +99,7 @@
       flex-wrap: wrap;
       margin-bottom: 12px;
     }
-    select, input[type="number"], button {
+    select, input[type="number"], input[type="text"], button {
       font-family: inherit;
       font-size: 0.88rem;
       border-radius: 8px;
@@ -281,8 +281,12 @@
         <input id="startupDelay" type="number" min="0" max="30" step="0.5" value="3" style="width:80px;" />
       </div>
       <div class="row">
+        <label class="check"><input type="checkbox" id="samePcCheck" /> Same-PC Mode (ESP32 paired to this PC)</label>
         <label class="check"><input type="checkbox" id="autoIndentCheck" checked /> Compensate VS Code Auto-Indent</label>
         <label class="check"><input type="checkbox" id="autoCloseCheck" checked /> Compensate Auto-Close Brackets/Quotes</label>
+      </div>
+      <div id="samePcRow" class="row" style="display:none;">
+        <input id="localWorkspaceDir" type="text" placeholder="Optional: Local VS Code folder to auto-open (e.g. C:\Users\you\Desktop\target-proj)" style="flex:1; min-width:260px;" />
       </div>
 
       <div class="slider-wrap">
@@ -330,6 +334,20 @@
     const startBtn = document.getElementById("startBtn");
     const pauseBtn = document.getElementById("pauseBtn");
     const abortBtn = document.getElementById("abortBtn");
+    const samePcCheck = document.getElementById("samePcCheck");
+    const samePcRow = document.getElementById("samePcRow");
+    const localWorkspaceDir = document.getElementById("localWorkspaceDir");
+    let detectedHostOs = "windows";
+
+    samePcCheck.addEventListener("change", () => {
+      samePcRow.style.display = samePcCheck.checked ? "flex" : "none";
+      if (samePcCheck.checked) {
+        document.getElementById("targetOs").value = detectedHostOs;
+        document.getElementById("targetShell").value = detectedHostOs === "windows" ? "powershell" : "bash";
+        const delayEl = document.getElementById("startupDelay");
+        if (Number(delayEl.value) < 5) delayEl.value = 5;
+      }
+    });
 
     async function loadPorts() {
       const res = await fetch("/api/ports");
@@ -420,7 +438,9 @@
           target_shell: document.getElementById("targetShell").value,
           startup_delay_sec: Number(document.getElementById("startupDelay").value),
           compensate_autoindent: document.getElementById("autoIndentCheck").checked,
-          compensate_autoclose: document.getElementById("autoCloseCheck").checked
+          compensate_autoclose: document.getElementById("autoCloseCheck").checked,
+          same_pc_mode: samePcCheck.checked,
+          local_workspace_dir: samePcCheck.checked ? localWorkspaceDir.value.trim() : null
         })
       });
       if (!res.ok) {
@@ -444,6 +464,7 @@
       try {
         const res = await fetch("/api/status");
         const data = await res.json();
+        if (data.host_os) detectedHostOs = data.host_os;
 
         const serialDot = document.getElementById("serialDot");
         const serialText = document.getElementById("serialText");

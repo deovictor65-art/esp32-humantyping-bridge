@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import logging
 import posixpath
+import shutil
+import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
@@ -56,6 +58,8 @@ class OrchestratorConfig:
     compensate_autoindent: bool = True
     compensate_autoclose: bool = True
     close_tab_after_save: bool = True
+    same_pc_mode: bool = False
+    local_workspace_dir: Optional[str] = None
 
 
 @dataclass
@@ -182,6 +186,20 @@ class VSCodeOrchestrator:
             self.driver.bridge.send_chord(f"{mod}+W")
             self._sleep(self.config.shortcut_delay_sec)
 
+    def _launch_local_vscode_if_configured(self) -> None:
+        """In Same-PC Mode, optionally launch & focus VS Code on a local workspace."""
+        if not self.config.same_pc_mode or not self.config.local_workspace_dir:
+            return
+        ws_path = Path(self.config.local_workspace_dir).expanduser().resolve()
+        ws_path.mkdir(parents=True, exist_ok=True)
+        code_bin = shutil.which("code") or shutil.which("code.cmd") or "code"
+        try:
+            subprocess.Popen([code_bin, str(ws_path)], shell=(self.config.target_os == "windows"))
+            self.progress.message = f"Launched local VS Code at {ws_path}; waiting for focus..."
+            self._emit()
+        except OSError as exc:
+            logger.warning("Failed to launch local VS Code automatically: %s", exc)
+
     def run(self, project_root: Path) -> OrchestratorProgress:
         files = collect_project_files(project_root)
         if not files:
@@ -191,15 +209,21 @@ class VSCodeOrchestrator:
             return self.progress
 
         total_chars = sum(len(f.content) for f in files)
+        focus_hint = (
+            "Same-PC Mode: switch to VS Code now..."
+            if self.config.same_pc_mode
+            else "focus VS Code on Target PC..."
+        )
         self.progress = OrchestratorProgress(
             state="countdown",
             total_files=len(files),
             total_chars=total_chars,
-            message=f"Starting in {self.config.startup_delay_sec:.1f}s — focus VS Code on Target PC...",
+            message=f"Starting in {self.config.startup_delay_sec:.1f}s — {focus_hint}",
         )
         self._emit()
 
         try:
+            self._launch_local_vscode_if_configured()
             self._sleep(self.config.startup_delay_sec)
 
             self.progress.state = "running"
