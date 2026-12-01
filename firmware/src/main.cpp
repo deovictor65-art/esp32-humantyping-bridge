@@ -8,6 +8,7 @@
  */
 
 #include <Arduino.h>
+#include <BLEDevice.h>
 #include <BleKeyboard.h>
 #include <cstring>
 #include <cstdlib>
@@ -268,6 +269,16 @@ void setup() {
 
     bleKeyboard.setDelay(5);
     bleKeyboard.begin();
+
+    // Ensure scan response is enabled so Windows/Linux/Android scanners
+    // reliably discover "HumanTyping-HID" with full HID appearance & name.
+    BLEAdvertising* pAdvertising = BLEDevice::getAdvertising();
+    if (pAdvertising != nullptr) {
+        pAdvertising->setScanResponse(true);
+        pAdvertising->setMinPreferred(0x06);
+        pAdvertising->setMaxPreferred(0x12);
+        BLEDevice::startAdvertising();
+    }
 }
 
 void loop() {
